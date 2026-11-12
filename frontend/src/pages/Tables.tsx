@@ -122,7 +122,7 @@ export function TxPage({ hash }: { hash: string }) {
   const r = useApi(() => api.tx(hash), [hash]);
   if (r.error) return <ErrorState error={r.error} />;
   if (!r.data) return <Loading />;
-  const { pending, included, swap_intents, sandwiches } = r.data;
+  const { pending, included, swap_intents, sandwiches, sightings } = r.data;
   const firstSeen = pending?.first_seen_ms as number | undefined;
   return (
     <div className="stack">
@@ -135,6 +135,21 @@ export function TxPage({ hash }: { hash: string }) {
           <div><dt>Etherscan</dt><dd><Hash value={hash} /></dd></div>
         </dl>
       </Card>
+      {sightings.length > 0 && (
+        <Card title="Seen by" subtitle="When each vantage point first saw this transaction in its mempool.">
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Vantage</th><th>First seen</th><th className="num">After the first sighting</th></tr></thead>
+              <tbody>{sightings.map((s) => (
+                <tr key={s.vantage}>
+                  <td>{s.vantage}</td><td>{time(s.first_seen_ms)}</td>
+                  <td className="num">{s.first_seen_ms === sightings[0].first_seen_ms ? "first" : `+${num(s.first_seen_ms - sightings[0].first_seen_ms)} ms`}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </Card>
+      )}
       {swap_intents.length > 0 && (
         <Card title="Decoded swap intent">
           <div className="table-wrap">

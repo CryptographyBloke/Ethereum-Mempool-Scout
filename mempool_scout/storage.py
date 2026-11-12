@@ -169,6 +169,7 @@ ADDED_COLUMNS = [
     ("swap_intent", "slippage_tol", "REAL"),
     ("swap_intent", "quote_ms", "INTEGER"),
     ("swap_intent", "quote_error", "TEXT"),
+    ("blocks", "extra_data", "TEXT"),
 ]
 
 
@@ -318,11 +319,11 @@ class Store:
         c.execute("DELETE FROM sandwiches WHERE block_number=?", (n,))
         c.execute(
             """INSERT OR REPLACE INTO blocks(number, hash, parent_hash, timestamp, fee_recipient, builder_tag,
-                   base_fee, gas_used, gas_limit, tx_count, received_ms, session_id)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                   base_fee, gas_used, gas_limit, tx_count, received_ms, session_id, extra_data)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (n, block["hash"], block["parent_hash"], block["timestamp"], block["fee_recipient"],
              block["builder_tag"], _s(block["base_fee"]), block["gas_used"], block["gas_limit"],
-             block["tx_count"], block["received_ms"], block["session_id"]),
+             block["tx_count"], block["received_ms"], block["session_id"], block.get("extra_data")),
         )
         c.executemany(
             """INSERT OR REPLACE INTO block_tx(hash, block_number, tx_index, sender, to_addr, tx_type, value_wei,

@@ -97,6 +97,7 @@ export interface BlockRow {
   swaps: number;
   sandwiches: number;
   public_share: number | null;
+  observed: boolean;
 }
 
 export interface BlockTx {
@@ -179,6 +180,16 @@ export interface TxLookup {
   included: Record<string, unknown> | null;
   swap_intents: Record<string, unknown>[];
   sandwiches: SandwichRow[];
+  sightings: { vantage: string; first_seen_ms: number }[];
+}
+
+export interface Health {
+  version: string;
+  ok: boolean;
+  head: number | null;
+  head_received_ms: number | null;
+  last_heartbeat_ms: number | null;
+  vantages: { vantage: string; active: boolean; last_heartbeat_ms: number | null }[];
 }
 
 export interface VantageStat {
@@ -261,14 +272,17 @@ export async function get<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export const BLOCK_PAGE = 30;
+
 export const api = {
   overview: (p: Params) => get<Overview>(`/overview${qs(p)}`),
   timeseries: (p: Params, bucketS: number) => get<TimePoint[]>(`/visibility/timeseries${qs(p, { bucket_s: bucketS })}`),
   delay: (p: Params) => get<Delay>(`/visibility/delay${qs(p)}`),
   exposure: (p: Params) => get<Exposure>(`/exposure${qs(p)}`),
   builders: (p: Params) => get<Builder[]>(`/builders${qs(p, { limit: 25 })}`),
-  blocks: (p: Params, before?: number) => get<BlockRow[]>(`/blocks${qs({ graceMs: p.graceMs }, { limit: 30, before })}`),
-  block: (n: number, p: Params) => get<BlockDetail>(`/blocks/${n}${qs({ graceMs: p.graceMs })}`),
+  blocks: (p: Params, before?: number) => get<BlockRow[]>(`/blocks${qs(p, { limit: BLOCK_PAGE, before })}`),
+  block: (n: number, p: Params) => get<BlockDetail>(`/blocks/${n}${qs(p)}`),
+  health: () => get<Health>(`/health`),
   sandwiches: (p: Params) => get<SandwichRow[]>(`/sandwiches${qs({ graceMs: p.graceMs }, { limit: 100 })}`),
   largeSwaps: (minEth: number) => get<LargeSwap[]>(`/swaps/large${qs(undefined, { min_eth: minEth, limit: 100 })}`),
   alerts: () => get<Alert[]>(`/alerts?limit=30`),

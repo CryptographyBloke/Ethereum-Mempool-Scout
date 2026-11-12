@@ -199,3 +199,8 @@ tr.role-victim td:first-child { box-shadow: inset 3px 0 0 var(--critical); }
 .union-row td { background: var(--surface-2); }
 .steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; word-break: break-word; }
+.live.warn .dot { background: #fab219; }
+.search { position: relative; }
+.search-error { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 10; font-size: 12px; padding: 6px 8px; border-radius: 6px;
+  background: var(--surface-1); border: 1px solid color-mix(in srgb, var(--critical) 45%, transparent); color: var(--critical-ink); }
+.search input[aria-invalid="true"] { border-color: var(--critical); }

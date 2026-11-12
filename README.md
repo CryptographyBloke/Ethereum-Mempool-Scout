@@ -202,7 +202,7 @@ can be changed for sensitivity analysis. Interactive docs are at `/docs`.
 ## Tests
 
 ```bash
-pytest -q                       # 38 tests: decoders, quotes, sandwich heuristic, statistics, migrations, multi-vantage, end-to-end pipeline, API
+pytest -q                       # 42 tests: decoders, quotes, sandwich heuristic, statistics, migrations, multi-vantage, end-to-end pipeline, API
 cd frontend && npm run build    # type-check + production build
 ```
 

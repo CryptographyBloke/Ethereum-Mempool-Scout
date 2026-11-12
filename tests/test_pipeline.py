@@ -125,3 +125,18 @@ def test_api(dataset):
     assert client.get("/api/exposure").json()["public"]["sandwiched"] == 1
     assert client.get("/api/visibility/timeseries").json()[0]["txs"] == 4
     assert len(client.get("/api/alerts").json()) == 2
+
+
+def test_static_route_cannot_escape_dashboard_folder(dataset, tmp_path):
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>dashboard</html>")
+    (dist / "favicon.svg").write_text("<svg/>")
+    secret = tmp_path / "secret.txt"
+    secret.write_text("API_KEY=do-not-leak")
+    client = TestClient(create_app(dataset, frontend_dir=dist))
+    assert client.get("/favicon.svg").text == "<svg/>"
+    assert "dashboard" in client.get("/blocks/123").text  # SPA fallback
+    for attack in ["/..%2fsecret.txt", "/%2e%2e/secret.txt", "/..%2f..%2f..%2f..%2fetc%2fpasswd"]:
+        body = client.get(attack).text
+        assert "do-not-leak" not in body and "root:" not in body, attack

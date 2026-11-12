@@ -109,7 +109,7 @@ export function LineChart({ x, series, height = 240, formatX, formatY = (v) => `
             </g>
           ))}
           {xTickIdx.map((i) => (
-            <text key={i} x={sx(i)} y={height - 6} className="tick" textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"}>
+            <text key={i} x={sx(i)} y={height - 6} className="tick" textAnchor={n === 1 ? "middle" : i === 0 ? "start" : i === n - 1 ? "end" : "middle"}>
               {formatX(x[i])}
             </text>
           ))}
@@ -271,7 +271,8 @@ export function RateCompare({ groups, ariaLabel }: {
                 {g.rate !== null && (
                   <>
                     <circle cx={sx(g.rate)} cy={cy} r={hover === i ? 6 : 5} fill="var(--series-1)" stroke="var(--surface-1)" strokeWidth={2} />
-                    <text x={sx(g.rate)} y={cy - 12} className="tick strong" textAnchor="middle">{pct1(g.rate)}</text>
+                    {/* label non-zero rates only; zeros are read from the axis, tooltip and table */}
+                    {g.rate > 0 && <text x={sx(g.rate)} y={cy - 12} className="tick strong" textAnchor="middle">{pct1(g.rate)}</text>}
                   </>
                 )}
                 {g.rate === null && <text x={m.l} y={cy} className="tick" dominantBaseline="middle">no data</text>}

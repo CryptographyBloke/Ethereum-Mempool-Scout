@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Alert, BlockRow } from "./api";
+import { api, type Alert, type BlockRow, type Health } from "./api";
 
 export interface Async<T> {
   data: T | undefined;
@@ -106,4 +106,15 @@ export function usePref<T>(key: string, initial: T): [T, (v: T) => void] {
     [key],
   );
   return [v, set];
+}
+
+export type CollectorState = "collecting" | "stopped" | "empty" | "api-offline" | "checking";
+
+/** Poll /api/health: is any collector actually writing data right now? */
+export function useCollectorStatus(refreshMs = 10_000): { state: CollectorState; health: Health | undefined } {
+  const h = useApi(() => api.health(), [], refreshMs);
+  let state: CollectorState = "checking";
+  if (h.error) state = "api-offline";
+  else if (h.data) state = h.data.ok ? "collecting" : h.data.head === null ? "empty" : "stopped";
+  return { state, health: h.data };
 }

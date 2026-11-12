@@ -319,6 +319,7 @@ class Collector:
             "timestamp": to_int(get(block, "timestamp")),
             "fee_recipient": norm_addr(get(block, "miner")),
             "builder_tag": decode_builder_tag(get(block, "extraData")),
+            "extra_data": to_hex(get(block, "extraData") or "0x"),
             "base_fee": base_fee,
             "gas_used": to_int(get(block, "gasUsed")),
             "gas_limit": to_int(get(block, "gasLimit")),

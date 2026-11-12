@@ -16,7 +16,7 @@ function fmtBucket(ts: number, bucketS: number): string {
   return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-export function Overview({ params, live }: { params: Params; live: LiveState }) {
+export function Overview({ params, live, collecting }: { params: Params; live: LiveState; collecting: boolean }) {
   const [bucketS, setBucketS] = usePref("scout.bucket", 300);
   const refresh = 15_000;
   const ov = useApi(() => api.overview(params), [params.warmupMin, params.graceMs, live.blockCount], undefined);
@@ -167,7 +167,8 @@ export function Overview({ params, live }: { params: Params; live: LiveState }) 
         </Card>
       </div>
 
-      <Card title="Live feed" subtitle={live.connected ? "Streaming new blocks and alerts from the collector." : "Waiting for the live stream…"}>
+      <Card title="Live feed" subtitle={!live.connected ? "Connecting to the live stream…" : collecting
+        ? "Streaming new blocks and alerts from the collector." : "No collector is running, so no new blocks or alerts will arrive. Stored data is shown above."}>
         {live.lastBlock && (
           <p>
             Latest block <a href={`#/blocks/${live.lastBlock.number}`}>{num(live.lastBlock.number)}</a> by {live.lastBlock.builder_tag}:{" "}

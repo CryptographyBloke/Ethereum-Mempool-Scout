@@ -234,3 +234,26 @@ def test_quick_reconnects_merge_into_one_coverage_period(tmp_path):
 def test_median_lag(multi):
     per = {p["vantage"]: p for p in A.vantages(connect(multi), A.Params())["per_vantage"]}
     assert per["test"]["median_lag_ms"] == 0  # lags 0 and 1500 ms -> lower median
+
+
+def test_builder_tag_decoding():
+    from mempool_scout.utils import decode_builder_tag
+
+    geth_rlp = "0xd883010e0b846765746888676f312e32352e3130856c696e7578"  # [ver, "geth", "go1.25.10", "linux"]
+    assert decode_builder_tag(geth_rlp) == "geth go1.25.10 linux"
+    assert decode_builder_tag("0x" + "Titan (titanbuilder.xyz)".encode().hex()) == "Titan (titanbuilder.xyz)"
+    assert decode_builder_tag("0x" + "✨ Quasar (quasar.win) ✨".encode().hex()) == "✨ Quasar (quasar.win) ✨"
+    assert decode_builder_tag("0x") == "(none)"
+
+
+def test_blocks_before_warmup_are_flagged_unobserved(dataset):  # noqa: F811
+    conn = connect(dataset)
+    assert A.recent_blocks(conn, A.Params())[0]["observed"] is True
+    # With a 30-minute warm-up the block (10 min after start) was not yet observed.
+    assert A.recent_blocks(conn, A.Params(warmup_ms=30 * 60_000))[0]["observed"] is False
+    assert A.block_detail(conn, 100, A.Params(warmup_ms=30 * 60_000))["observed"] is False
+
+
+def test_tx_lookup_lists_sightings_per_vantage(multi):
+    r = A.tx_lookup(connect(multi), h(4))
+    assert [s["vantage"] for s in r["sightings"]] == ["b", "test"]  # b saw it first

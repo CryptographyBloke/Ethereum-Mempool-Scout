@@ -256,9 +256,17 @@ def exposure(conn: sqlite3.Connection, p: Params) -> dict[str, Any]:
 
 
 # ── Lists used by the dashboard ─────────────────────────────────────────────
+OBSERVED = """EXISTS (SELECT 1 FROM temp.coverage c
+                  WHERE c.start_ms + :warmup_ms <= b.timestamp * 1000 AND b.timestamp * 1000 <= c.end_ms)"""
+
+
 def recent_blocks(conn: sqlite3.Connection, p: Params, limit: int = 25, before: int | None = None) -> list[dict[str, Any]]:
+    """Newest blocks.  ``observed`` is False for blocks outside a warmed-up coverage period:
+    their public share is not meaningful (the collector was not watching yet)."""
+    _prepare(conn, p)
     rows = _all(conn, """
         SELECT b.number, b.hash, b.timestamp, b.builder_tag, b.fee_recipient, b.tx_count, b.gas_used, b.base_fee,
+               """ + OBSERVED + """ AS observed,
                (SELECT COUNT(*) FROM block_tx t JOIN pending_tx pt ON pt.hash = t.hash
                  WHERE t.block_number = b.number AND pt.first_seen_ms < b.timestamp * 1000 + :grace_ms) public_txs,
                (SELECT COUNT(*) FROM block_tx t WHERE t.block_number = b.number) stored_txs,
@@ -267,15 +275,19 @@ def recent_blocks(conn: sqlite3.Connection, p: Params, limit: int = 25, before: 
         FROM blocks b WHERE (:before IS NULL OR b.number < :before)
         ORDER BY b.number DESC LIMIT :limit""", {**p.sql(), "limit": limit, "before": before})
     for r in rows:
+        r["observed"] = bool(r["observed"])
         r["public_share"] = _share(r["public_txs"], r["stored_txs"])
     return rows
 
 
 def block_detail(conn: sqlite3.Connection, number: int, p: Params) -> dict[str, Any] | None:
-    block = conn.execute("SELECT * FROM blocks WHERE number = ?", (number,)).fetchone()
+    _prepare(conn, p)
+    block = conn.execute("SELECT b.*, " + OBSERVED + " AS observed FROM blocks b WHERE b.number = :n",
+                         {"n": number, **p.sql()}).fetchone()
     if block is None:
         return None
     block = dict(block)
+    block["observed"] = bool(block["observed"])
     txs = _all(conn, """
         SELECT t.hash, t.tx_index, t.sender, t.to_addr, t.tx_type, t.value_wei, t.status, t.gas_used,
                t.priority_fee_gwei, t.is_router_swap, t.is_deploy, pt.first_seen_ms,
@@ -345,6 +357,8 @@ def tx_lookup(conn: sqlite3.Connection, tx_hash: str) -> dict[str, Any] | None:
         "included": dict(included) if included else None,
         "swap_intents": intents,
         "sandwiches": sandwiches,
+        "sightings": _all(conn, """SELECT vantage, first_seen_ms FROM pending_sighting WHERE hash = ?
+                                   ORDER BY first_seen_ms""", (tx_hash,)),
     }
 
 

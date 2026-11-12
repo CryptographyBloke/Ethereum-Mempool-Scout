@@ -65,11 +65,32 @@ def get(obj: Mapping[str, Any] | Any, key: str, default: Any = None) -> Any:
 
 
 def decode_builder_tag(extra_data: Any) -> str:
-    """Best-effort human readable builder tag from a block's ``extraData``."""
+    """Best-effort human readable builder tag from a block's ``extraData``.
+
+    Builders usually write UTF-8 text ("Titan (titanbuilder.xyz)", emoji included).
+    Plain clients write an RLP list such as [version, "geth", "go1.25", "linux"];
+    decoding those bytes as UTF-8 yields stray characters, so when the bytes are not
+    clean printable text, keep only the runs of printable ASCII, space-separated
+    ("geth go1.25 linux").
+    """
     raw = to_bytes(extra_data)
-    text = raw.decode("utf-8", errors="ignore")
-    text = "".join(ch for ch in text if ch.isprintable()).strip()
-    return text or "(none)"
+    try:
+        text = raw.decode("utf-8").strip()
+        if text and all(ch.isprintable() for ch in text):
+            return text
+    except UnicodeDecodeError:
+        pass
+    runs, cur = [], bytearray()
+    for b in raw:
+        if 0x20 <= b < 0x7F:
+            cur.append(b)
+        else:
+            if len(cur.strip()) >= 2:
+                runs.append(cur.decode().strip())
+            cur = bytearray()
+    if len(cur.strip()) >= 2:
+        runs.append(cur.decode().strip())
+    return " ".join(runs) or "(none)"
 
 
 def wei_to_eth(wei: int | None) -> float | None:

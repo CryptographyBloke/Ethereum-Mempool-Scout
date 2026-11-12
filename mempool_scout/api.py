@@ -117,14 +117,15 @@ def create_app(db_path: str, frontend_dir: str | Path | None = DEFAULT_FRONTEND,
             return A.exposure(c, params(warmup_min, grace_ms))
 
     @app.get("/api/blocks")
-    def blocks(limit: int = Query(25, ge=1, le=200), before: int | None = None, grace_ms: int = G) -> list[dict[str, Any]]:
+    def blocks(limit: int = Query(25, ge=1, le=200), before: int | None = None, warmup_min: float = W,
+               grace_ms: int = G) -> list[dict[str, Any]]:
         with db() as c:
-            return A.recent_blocks(c, params(0, grace_ms), limit, before)
+            return A.recent_blocks(c, params(warmup_min, grace_ms), limit, before)
 
     @app.get("/api/blocks/{number}")
-    def block(number: int, grace_ms: int = G) -> dict[str, Any]:
+    def block(number: int, warmup_min: float = W, grace_ms: int = G) -> dict[str, Any]:
         with db() as c:
-            b = A.block_detail(c, number, params(0, grace_ms))
+            b = A.block_detail(c, number, params(warmup_min, grace_ms))
         if b is None:
             raise HTTPException(404, "block not in dataset")
         return b
@@ -181,14 +182,18 @@ def create_app(db_path: str, frontend_dir: str | Path | None = DEFAULT_FRONTEND,
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     if frontend_dir and Path(frontend_dir, "index.html").exists():
-        dist = Path(frontend_dir)
+        dist = Path(frontend_dir).resolve()
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
         @app.get("/{path:path}", include_in_schema=False)
         def spa(path: str) -> FileResponse:
             if path.startswith("api/"):
                 raise HTTPException(404)
-            f = dist / path
-            return FileResponse(f if path and f.is_file() else dist / "index.html")
+            # Resolve first, then require the file to be inside dist: "../" segments
+            # (raw or percent-encoded) must never reach files outside the dashboard.
+            f = (dist / path).resolve()
+            if path and f.is_file() and f.is_relative_to(dist):
+                return FileResponse(f)
+            return FileResponse(dist / "index.html")
 
     return app
